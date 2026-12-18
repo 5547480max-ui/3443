@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tiny City Defense — Tower Defence</title>
+<style>
+:root{--bg:#111d25;--panel:#1d303a;--panel2:#263e49;--line:#49636c;--text:#f4f3e8;--muted:#a9bfbd;--lime:#bce69b;--gold:#ffd477;--red:#f17b72}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#29434a,#111d25 70%);color:var(--text);font:15px/1.4 system-ui,Arial,sans-serif}
+button{font:inherit;color:inherit;background:#304b55;border:1px solid #607c82;border-radius:10px;padding:10px 13px;cursor:pointer;transition:.15s}
+button:hover{background:#426c68;border-color:#a6d7a2;transform:translateY(-1px)}button:disabled{opacity:.38;cursor:not-allowed;transform:none}
+button.primary{background:#527d5c;border-color:#a5d18c;color:white;font-weight:800}
+button.selected{outline:2px solid var(--lime);background:#3d665d}
+.wrap{max-width:1120px;margin:auto;padding:16px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.brand{font-weight:1000;letter-spacing:1px;font-size:clamp(20px,4vw,32px);color:var(--lime);text-shadow:2px 2px #314a3c}.brand small{display:block;color:var(--muted);font-size:11px;letter-spacing:3px}
+.pill{background:#263e49;border:1px solid var(--line);border-radius:999px;padding:7px 12px;color:var(--gold);font-weight:800}
+.panel{background:linear-gradient(145deg,#243b45,#1a2c35);border:1px solid var(--line);border-radius:15px;padding:14px;box-shadow:0 8px 24px #0002}
+h2{font-size:19px;margin:0 0 10px;color:var(--lime)}h3{margin:0 0 6px;font-size:15px}.muted{color:var(--muted);font-size:13px}
+.menu{display:grid;grid-template-columns:1.2fr .8fr;gap:14px}.hero{min-height:280px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;position:relative;background:linear-gradient(135deg,#31564c,#1b3039 65%,#263d55)}
+.hero:after{content:"";position:absolute;right:-15px;bottom:-45px;width:280px;height:220px;background:linear-gradient(135deg,transparent 35%,#9dc77a 36% 45%,transparent 46%),linear-gradient(90deg,transparent 10%,#597f78 10% 27%,transparent 27% 38%,#597f78 38% 55%,transparent 55%);opacity:.28;transform:skew(-12deg)}
+.hero>*{position:relative;z-index:1}.hero h1{font-size:clamp(28px,5vw,48px);line-height:1.02;margin:8px 0;color:#f5f2dc;max-width:600px}.hero p{max-width:520px;color:#d0dfcf}
+.maps{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}.mapcard{text-align:left;min-height:86px}.mapcard b{display:block}.mapcard span{font-size:12px;color:var(--muted)}
+.quest{display:flex;justify-content:space-between;gap:8px;align-items:center;border-top:1px solid #40565e;padding:9px 0}.bar{height:7px;background:#102028;border-radius:9px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:#a6d98b}
+#gameScreen{display:none}.hud{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:10px}.stat{background:#203640;border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center}.stat small{display:block;color:var(--muted);font-size:11px}.stat b{font-size:20px}
+.gamegrid{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:12px;align-items:start}
+canvas{display:block;width:100%;height:auto;border-radius:11px;border:2px solid #607a78;background:#8fc77b;image-rendering:pixelated;touch-action:manipulation}
+.side{display:flex;flex-direction:column;gap:10px}.towerlist{display:grid;grid-template-columns:1fr 1fr;gap:7px}.towerbtn{padding:8px 5px;font-size:12px;min-height:66px}.towerbtn strong{display:block;font-size:13px}.actions{display:flex;flex-wrap:wrap;gap:7px}.bossline{color:#ffb1a7;font-weight:800;min-height:18px;font-size:12px}
+#toast{min-height:22px;color:var(--lime);font-weight:700;margin:7px 0}
+.overlay{position:fixed;inset:0;background:#081218bb;display:none;align-items:center;justify-content:center;padding:18px;z-index:10}.modal{max-width:440px;width:100%;text-align:center}.modal h2{font-size:28px}.modal p{color:var(--muted)}
+@media(max-width:760px){.menu{grid-template-columns:1fr}.gamegrid{grid-template-columns:1fr}.side{display:grid;grid-template-columns:1fr 1fr}.side .wide{grid-column:1/-1}.hud{grid-template-columns:repeat(3,1fr)}.hud .stat:nth-child(4),.hud .stat:nth-child(5){display:none}.wrap{padding:10px}}
+</style></head>
+<body><div class="wrap">
+<header class="top"><div class="brand">TINY CITY DEFENSE<small>PIXEL TOWER DEFENCE</small></div><div class="pill">✦ <span id="gems">0</span> кристаллов</div></header>
+<section id="menuScreen">
+ <div class="menu">
+  <div class="panel hero"><div><div class="pill">ГОРОД НУЖДАЕТСЯ В ТЕБЕ</div><h1>Построй оборону.<br>Спаси город.</h1><p>Выбирай карту, ставь орудия, отражай волны и побеждай огромных боссов. Каждый маршрут требует своей тактики.</p></div><div><button class="primary" id="playBtn">▶ ИГРАТЬ</button> <span class="muted">Прогресс заданий сохраняется в этом браузере</span></div></div>
+  <div class="panel"><h2>📅 Ежедневные задания</h2><div class="muted" id="questDate"></div><div id="quests"></div></div>
+  <div class="panel"><h2>🗺️ Выбери карту</h2><div class="maps" id="mapChoices"></div></div>
+  <div class="panel"><h2>📖 Как играть</h2><p class="muted">1. Выбери орудие и поставь его рядом с дорогой.<br>2. Запусти волну и следи за типами врагов.<br>3. Улучшай башни, продавай ненужные и готовься к боссу каждой пятой волны.</p><p class="muted">Совет: быстрые враги уязвимы к замедлению, бронированные — к тяжёлым попаданиям.</p></div>
+ </div>
+</section>
+<section id="gameScreen">
+ <div class="hud">
+  <div class="stat"><small>🪙 МОНЕТЫ</small><b id="gold">180</b></div><div class="stat"><small>❤️ ГОРОД</small><b id="hp">100</b></div><div class="stat"><small>🌊 ВОЛНА</small><b id="wave">0</b></div><div class="stat"><small>☠ УБИЙСТВА</small><b id="kills">0</b></div><div class="stat"><small>✦ КРИСТАЛЛЫ</small><b id="runGems">0</b></div>
+ </div>
+ <div class="gamegrid">
+  <div class="panel"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:8px"><b id="mapTitle">Карта</b><span class="muted" id="waveInfo">Подготовка</span></div><canvas id="board" width="900" height="576"></canvas><div id="toast">Выбери орудие и размести его на карте.</div><div class="actions"><button class="primary" id="startWave">▶ Начать волну</button><button id="pauseBtn">Ⅱ Пауза</button><button id="speedBtn">Скорость ×1</button><button id="menuBtn">⌂ В меню</button></div></div>
+  <aside class="side">
+   <div class="panel wide"><h2>🛠 Арсенал</h2><div class="towerlist" id="towerList"></div></div>
+   <div class="panel"><h3>🎯 Выбранное орудие</h3><div class="muted" id="selection">Ничего не выбрано</div><div class="actions" style="margin-top:9px"><button id="upgradeBtn" disabled>⬆ Улучшить</button><button id="sellBtn" disabled>Продать</button></div></div>
+   <div class="panel"><h3>👹 Угроза</h3><div class="bossline" id="bossInfo">Босс появится на 5-й волне</div><div class="muted" id="enemyInfo">Обычные противники: сбалансированные по скорости и здоровью.</div></div>
+  </aside>
+ </div>
+</section>
+</div>
+<div class="overlay" id="endOverlay"><div class="panel modal"><h2 id="endTitle">Победа!</h2><p id="endText"></p><button class="primary" id="againBtn">Продолжить</button> <button id="endMenuBtn">В меню</button></div></div>
+<script>
+(()=>{
+const $=id=>document.getElementById(id),canvas=$("board"),ctx=canvas.getContext("2d");
+const W=900,H=576,C=36;
+const kenneyTiles={};
+[67,68,71,72,73,74,75,77,78,79,84,85,86,87,88,89,94,96,100,108,112,113,114,115,118,119,120,121,122,123,124,125,126,127,128,129,130,131].forEach(id=>{const im=new Image();im.src=`assets/tiles/tile_${String(id).padStart(4,"0")}.png`;kenneyTiles[id]=im;});
+function drawKenneyTile(id,x,y,size=32){const im=kenneyTiles[id];if(im&&im.complete&&im.naturalWidth)ctx.drawImage(im,Math.round(x-size/2),Math.round(y-size/2),size,size);}
+const maps=[
+ {id:"suburb",name:"🌳 Тихий пригород",desc:"Простые повороты · для новичков",path:[[-20,144],[216,144],[216,324],[432,324],[432,144],[648,144],[648,432],[920,432]],ground:"#91c879",road:"#657887"},
+ {id:"harbor",name:"⚓ Старый порт",desc:"Длинные прямые · дальность важна",path:[[-20,108],[324,108],[324,468],[540,468],[540,180],[920,180]],ground:"#83b9a7",road:"#657a86"},
+ {id:"desert",name:"🏜 Песчаный край",desc:"Короткий путь · много узких мест",path:[[-20,468],[180,468],[180,180],[396,180],[396,396],[684,396],[684,108],[920,108]],ground:"#d2b778",road:"#8b7b68"},
+ {id:"night",name:"🌙 Ночной центр",desc:"Извилистый маршрут · сложная оборона",path:[[-20,288],[144,288],[144,108],[396,108],[396,468],[612,468],[612,252],[920,252]],ground:"#718c83",road:"#536574"}
+];
+const specs={
+ pulse:{name:"Импульс",cost:45,range:145,rate:.72,damage:19,color:"#4fd3f2",desc:"Надёжная универсальная башня."},
+ rapid:{name:"Миниган",cost:75,range:112,rate:.19,damage:6,color:"#8ce28a",desc:"Очень быстрая стрельба, хорош против толпы."},
+ cannon:{name:"Пушка",cost:105,range:165,rate:1.45,damage:65,color:"#f3a65c",splash:48,desc:"Тяжёлый снаряд наносит урон по области."},
+ frost:{name:"Крио",cost:90,range:125,rate:.85,damage:9,color:"#8adfff",slow:.48,desc:"Замедляет противников попаданием."},
+ sniper:{name:"Снайпер",cost:120,range:245,rate:2.1,damage:105,color:"#e5d78c",desc:"Большая дальность и огромный одиночный урон."},
+ tesla:{name:"Тесла",cost:135,range:135,rate:1.05,damage:30,color:"#d7a4ff",chain:2,desc:"Цепная молния поражает несколько целей."},
+ poison:{name:"Токсин",cost:100,range:130,rate:1.0,damage:8,color:"#b6e36c",poison:5,desc:"Яд наносит дополнительный постепенный урон."},
+ mortar:{name:"Мортира",cost:155,range:210,rate:2.3,damage:95,color:"#ff8f78",splash:65,desc:"Медленная дальнобойная атака по площади."}
+};
+const enemyKinds={
+ normal:{name:"Разведчик",hp:42,speed:57,reward:8,color:"#e5a36d",r:11},
+ runner:{name:"Спидстер",hp:28,speed:102,reward:9,color:"#f4d15d",r:9},
+ tank:{name:"Броневик",hp:155,speed:34,reward:15,color:"#a6aeb8",r:14,armor:.22},
+ healer:{name:"Медик",hp:82,speed:43,reward:13,color:"#87d99b",r:12,heal:14}
+};
+let map=maps[0],gold=180,hp=100,wave=0,kills=0,gems=Number(localStorage.getItem("tc_gems")||0),runGems=0;
+let towers=[],enemies=[],projectiles=[],fx=[],selected=null,selectedType="pulse",running=false,paused=false,gameOver=false,speed=1,spawnLeft=0,spawnTimer=0,last=0;
+let questState;
+const dayKey=new Date().toISOString().slice(0,10);
+function loadQuests(){let q;try{q=JSON.parse(localStorage.getItem("tc_quests")||"null")}catch(e){}if(!q||q.day!==dayKey)q={day:dayKey,kills:0,waves:0,boss:0,claimed:[]};questState=q;saveQuests();}
+function saveQuests(){localStorage.setItem("tc_quests",JSON.stringify(questState));}
+const questDefs=[{id:"kills",title:"Убери 25 нарушителей",goal:25,reward:15,field:"kills"},{id:"waves",title:"Заверши 3 волны",goal:3,reward:20,field:"waves"},{id:"boss",title:"Победи одного босса",goal:1,reward:30,field:"boss"}];
+function renderQuests(){$("questDate").textContent="Обновление: "+new Date().toLocaleDateString("ru-RU");$("quests").innerHTML=questDefs.map(q=>{let v=questState[q.field],done=v>=q.goal,claimed=questState.claimed.includes(q.id);return `<div class="quest"><div style="flex:1"><b>${q.title}</b><div class="muted">${Math.min(v,q.goal)}/${q.goal} · награда ${q.reward} ✦</div><div class="bar"><i style="width:${Math.min(100,v/q.goal*100)}%"></i></div></div><button data-claim="${q.id}" ${!done||claimed?"disabled":""}>${claimed?"✓": "Забрать"}</button></div>`}).join("");$("quests").querySelectorAll("[data-claim]").forEach(b=>b.onclick=()=>{let q=questDefs.find(x=>x.id===b.dataset.claim);if(!q||questState.claimed.includes(q.id)||questState[q.field]<q.goal)return;questState.claimed.push(q.id);gems+=q.reward;localStorage.setItem("tc_gems",gems);saveQuests();renderQuests();$("gems").textContent=gems;});}
+function updateHUD(){$("gold").textContent=gold;$("hp").textContent=hp;$("wave").textContent=wave;$("kills").textContent=kills;$("runGems").textContent=runGems;$("gems").textContent=gems;$("upgradeBtn").disabled=!selected||selected.level>=3||gold<selected.cost*selected.level;$("sellBtn").disabled=!selected;$("selection").textContent=selected?specs[selected.type].name+" · ур. "+selected.level+" · урон "+Math.round(specs[selected.type].damage*(1+(selected.level-1)*.55)):"Ничего не выбрано";}
+function toast(t){$("toast").textContent=t;}
+function chooseMap(m){map=m;document.querySelectorAll(".mapcard").forEach(b=>b.classList.toggle("selected",b.dataset.map===m.id));}
+function renderMaps(){$("mapChoices").innerHTML=maps.map(m=>`<button class="mapcard ${m.id===map.id?"selected":""}" data-map="${m.id}"><b>${m.name}</b><span>${m.desc}</span></button>`).join("");$("mapChoices").querySelectorAll("button").forEach(b=>b.onclick=()=>chooseMap(maps.find(m=>m.id===b.dataset.map)));}
+function renderTowers(){$("towerList").innerHTML=Object.entries(specs).map(([id,s])=>`<button class="towerbtn ${id===selectedType?"selected":""}" data-tower="${id}"><strong style="color:${s.color}">◆ ${s.name}</strong>${s.cost} 🪙</button>`).join("");$("towerList").querySelectorAll("button").forEach(b=>b.onclick=()=>{selectedType=b.dataset.tower;selected=null;renderTowers();updateHUD();toast(specs[selectedType].desc+" Нажми на свободное место карты.");});}
+function beginGame(){gold=180;hp=100;wave=0;kills=0;runGems=0;towers=[];enemies=[];projectiles=[];fx=[];selected=null;running=false;paused=false;gameOver=false;speed=1;$("menuScreen").style.display="none";$("gameScreen").style.display="block";$("mapTitle").textContent=map.name;$("waveInfo").textContent="Подготовка";$("pauseBtn").textContent="Ⅱ Пауза";$("speedBtn").textContent="Скорость ×1";$("bossInfo").textContent="Босс появится на 5-й волне";renderTowers();updateHUD();toast("Размести орудия и нажми «Начать волну».");last=performance.now();}
+function startWave(){if(running||gameOver)return;wave++;spawnLeft=wave%5===0?1:7+Math.floor(wave*1.65);spawnTimer=.3;running=true;$("waveInfo").textContent=wave%5===0?"БОСС!":"Волна "+wave;if(wave%5===0){$("bossInfo").textContent="⚠ Босс волны "+wave+" приближается!";toast("Босс! Подготовь тяжёлые орудия.");}else toast("Волна "+wave+" началась.");}
+function spawnEnemy(){let kind="normal";if(wave%5===0){kind="boss";}else{let r=Math.random();if(wave>=3&&r<.18)kind="runner";else if(wave>=4&&r<.36)kind="tank";else if(wave>=6&&r<.48)kind="healer";}
+ let s=kind==="boss"?{name:["МЕХА-ТИТАН","КОРОЛЬ ГОНЩИКОВ","ЖЕЛЕЗНЫЙ ГОЛЕМ"][Math.floor(wave/5-1)%3],hp:720+wave*105,speed:30+wave*.4,reward:100,color:"#d65b69",r:23,boss:true,armor:.12}:enemyKinds[kind];
+ let scale=1+Math.max(0,wave-1)*.115;
+ enemies.push({kind,...s,max:s.hp*scale,hp:s.hp*scale,segment:0,t:0,slow:0,poison:0,heal:s.heal||0,dead:false,progress:0,boss:!!s.boss});
+ spawnLeft--;
+}
+function point(e){if(e.segment>=map.path.length-1)return{x:map.path.at(-1)[0],y:map.path.at(-1)[1]};let a=map.path[e.segment],b=map.path[e.segment+1];return{x:a[0]+(b[0]-a[0])*e.t,y:a[1]+(b[1]-a[1])*e.t};}
+function pathNear(x,y,margin=32){for(let i=0;i<map.path.length-1;i++){let a=map.path[i],b=map.path[i+1],dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy)));if(Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy)<margin)return true;}return false;}
+function place(x,y){if(gameOver)return;let cx=Math.floor(x/C)*C+C/2,cy=Math.floor(y/C)*C+C/2;if(cx<18||cx>882||cy<18||cy>558||pathNear(cx,cy,34))return;if(towers.some(t=>Math.hypot(t.x-cx,t.y-cy)<30)){selected=towers.find(t=>Math.hypot(t.x-cx,t.y-cy)<30);updateHUD();return;}let s=specs[selectedType];if(gold<s.cost){toast("Не хватает монет!");return;}gold-=s.cost;selected={x:cx,y:cy,type:selectedType,level:1,cost:s.cost,cool:0};towers.push(selected);updateHUD();}
+function upgrade(){if(!selected||selected.level>=3)return;let price=selected.cost*selected.level;if(gold<price)return;gold-=price;selected.level++;updateHUD();toast("Орудие улучшено до уровня "+selected.level);}
+function sell(){if(!selected)return;gold+=Math.floor(selected.cost*.65*selected.level);towers.splice(towers.indexOf(selected),1);selected=null;updateHUD();}
+function drawPixelTower(t){let s=specs[t.type],x=t.x,y=t.y;ctx.fillStyle="#34434a";ctx.fillRect(x-14,y-12,28,25);ctx.fillStyle="#657b7d";ctx.fillRect(x-10,y-17,20,9);ctx.fillStyle=s.color;ctx.fillRect(x-5,y-23,10,16);ctx.fillStyle="#f8f2d8";ctx.fillRect(x-2,y-24,4,5);ctx.fillStyle="#24343b";ctx.fillRect(x-18,y+10,36,5);ctx.fillStyle="#fff";ctx.font="bold 10px Arial";ctx.textAlign="center";ctx.fillText(t.level,x+15,y-16);}
+function drawMap(){ctx.fillStyle=map.ground;ctx.fillRect(0,0,W,H);for(let y=0;y<H;y+=36)for(let x=0;x<W;x+=36){ctx.fillStyle=((x/36+y/36)%2===0)?"#ffffff0b":"#1d47300b";ctx.fillRect(x,y,36,36);if((x+y)%108===0){ctx.fillStyle="#e7edb0";ctx.fillRect(x+8,y+9,3,3);ctx.fillRect(x+23,y+24,3,3);}}
+ ctx.beginPath();ctx.moveTo(...map.path[0]);map.path.slice(1).forEach(p=>ctx.lineTo(...p));ctx.strokeStyle="#c8c9bd";ctx.lineWidth=65;ctx.lineJoin="round";ctx.lineCap="square";ctx.stroke();ctx.strokeStyle=map.road;ctx.lineWidth=49;ctx.stroke();ctx.strokeStyle="#d8d1b3";ctx.lineWidth=2;ctx.setLineDash([17,15]);ctx.stroke();ctx.setLineDash([]);
+ // Small pixel-city blocks and street details
+ for(let i=0;i<11;i++){let x=40+(i*173)%820,y=35+(i*97)%500;if(!pathNear(x,y,68)){ctx.fillStyle=["#d96f58","#e5c46b","#7396b0","#d9dfcf"][i%4];ctx.fillRect(x-14,y-12,28,24);ctx.fillStyle="#334a50";ctx.fillRect(x-17,y+10,34,5);ctx.fillStyle="#f6e8bd";ctx.fillRect(x-8,y-7,6,7);ctx.fillRect(x+3,y-7,6,7);ctx.fillStyle="#4a5960";ctx.fillRect(x-3,y+3,7,9);}}
+ for(let i=0;i<13;i++){let x=(i*83+25)%W,y=(i*131+22)%H;if(!pathNear(x,y,45)){ctx.fillStyle="#5b8955";ctx.fillRect(x-5,y-5,10,13);ctx.fillStyle="#39784d";ctx.fillRect(x-12,y-15,24,17);ctx.fillStyle="#8bbd70";ctx.fillRect(x-6,y-18,12,8);}}
+ // Kenney Tiny City 16x16 props add a consistent pixel-art finish.
+ const props=[[71,105,65],[72,270,70],[73,765,520],[74,820,75],[75,55,520],[77,300,65],[78,850,300],[79,740,520],[84,295,390],[85,330,390],[86,365,390],[87,705,70],[88,750,70],[89,795,70],[94,90,205],[96,810,205],[100,285,520],[108,620,520],[112,110,65],[113,175,65],[118,730,515],[119,775,515],[120,815,515],[121,860,515]];
+ for(const [id,x,y] of props){if(!pathNear(x,y,42))drawKenneyTile(id,x,y,32);}
+ ctx.fillStyle="#f5e6ae";ctx.fillRect(5,Math.max(8,map.path[0][1]-27),42,19);ctx.fillStyle="#293a40";ctx.font="bold 11px Arial";ctx.textAlign="center";ctx.fillText("ВХОД",26,Math.max(22,map.path[0][1]-14));let end=map.path.at(-1);ctx.fillStyle="#4d7652";ctx.fillRect(end[0]-24,end[1]-24,48,48);ctx.fillStyle="#e7f2ce";ctx.fillRect(end[0]-13,end[1]-13,26,26);ctx.fillStyle="#30483c";ctx.font="bold 10px Arial";ctx.fillText("ГОРОД",end[0],end[1]+4);
+}
+function drawEnemy(e){let p=point(e),x=p.x,y=p.y,r=e.r;ctx.save();ctx.translate(Math.round(x),Math.round(y));if(e.boss){ctx.fillStyle="#743e4c";ctx.fillRect(-r,-r,r*2,r*2);ctx.fillStyle="#d65b69";ctx.fillRect(-r+4,-r+4,r*2-8,r*2-8);ctx.fillStyle="#ffedb0";ctx.fillRect(-10,-7,6,6);ctx.fillRect(5,-7,6,6);ctx.fillStyle="#563d47";ctx.fillRect(-7,8,15,5);ctx.fillStyle="#f3a1a1";ctx.fillRect(-r-3,-r-9,r*2+6,5);}else{ctx.fillStyle=e.color;ctx.fillRect(-r,-r+3,r*2,r*2-3);ctx.fillStyle="#34444a";ctx.fillRect(-r+2,-r-2,r*2-4,5);ctx.fillStyle="#fff2d5";ctx.fillRect(-5,-3,3,3);ctx.fillRect(3,-3,3,3);ctx.fillStyle="#34444a";ctx.fillRect(-4,5,8,3);if(e.kind==="tank"){ctx.fillStyle="#677681";ctx.fillRect(-r-3,-r-5,r*2+6,5);}if(e.kind==="healer"){ctx.fillStyle="#fff";ctx.fillRect(-2,-r-8,4,13);ctx.fillRect(-6,-r-4,12,4);}}
+ ctx.restore();ctx.fillStyle="#432e35";ctx.fillRect(x-r,y-r-10,r*2,4);ctx.fillStyle=e.boss?"#f46c72":"#79df83";ctx.fillRect(x-r,y-r-10,r*2*Math.max(0,e.hp/e.max),4);}
+function draw(){drawMap();for(const t of towers){let s=specs[t.type];if(t===selected){ctx.beginPath();ctx.arc(t.x,t.y,s.range+(t.level-1)*12,0,Math.PI*2);ctx.fillStyle="#ffffff16";ctx.fill();ctx.strokeStyle="#ffffff88";ctx.stroke();}drawPixelTower(t);}enemies.forEach(drawEnemy);for(const p of projectiles){ctx.fillStyle=p.color;ctx.fillRect(p.x-4,p.y-4,8,8);}for(const f of fx){ctx.globalAlpha=Math.max(0,f.life);ctx.fillStyle=f.color;ctx.fillRect(f.x-4,f.y-4,8,8);ctx.globalAlpha=1;}if(paused&&!gameOver){ctx.fillStyle="#101d25aa";ctx.fillRect(0,0,W,H);ctx.fillStyle="#fff";ctx.font="bold 42px Arial";ctx.textAlign="center";ctx.fillText("ПАУЗА",W/2,H/2);}if(gameOver){ctx.fillStyle="#101d25bb";ctx.fillRect(0,0,W,H);ctx.fillStyle="#fff";ctx.font="bold 34px Arial";ctx.textAlign="center";ctx.fillText("ГОРОД ПОТЕРЯН",W/2,H/2);}}
+function damageEnemy(e,dmg){let armor=e.armor||0;e.hp-=dmg*(1-armor);if(e.hp<=0&&!e.dead){e.dead=true;kills++;gold+=e.reward;questState.kills++;if(e.boss){questState.boss++;runGems+=10;gems+=10;localStorage.setItem("tc_gems",gems);$("bossInfo").textContent="✓ Босс побеждён! +10 ✦";}saveQuests();renderQuests();updateHUD();}}
+function update(dt){if(paused||gameOver)return;dt*=speed;if(running&&spawnLeft>0){spawnTimer-=dt;if(spawnTimer<=0){spawnEnemy();spawnTimer=wave%5===0?1:Math.max(.38,.82-wave*.012);}}
+ for(const e of enemies){if(e.dead)continue;if(e.poison>0){e.hp-=e.poison*dt;if(e.hp<=0){damageEnemy(e,99999);continue;}}if(e.heal>0){for(const other of enemies){if(other!==e&&!other.dead&&Math.hypot(point(other).x-point(e).x,point(other).y-point(e).y)<65)other.hp=Math.min(other.max,other.hp+e.heal*dt);}}
+ let factor=e.slow>0?.55:1;e.slow=Math.max(0,e.slow-dt);let rem=e.speed*factor*dt;while(rem>0&&e.segment<map.path.length-1){let a=map.path[e.segment],b=map.path[e.segment+1],len=Math.hypot(b[0]-a[0],b[1]-a[1]);let step=Math.min(rem,len*(1-e.t));e.t+=step/len;rem-=step;if(e.t>=.9999){e.segment++;e.t=0;}}if(e.segment>=map.path.length-1){e.dead=true;hp-=e.boss?35: e.kind==="tank"?18:12;if(hp<=0){hp=0;endGame(false);}updateHUD();}}
+ for(const t of towers){t.cool-=dt;if(t.cool>0)continue;let s=specs[t.type],range=s.range+(t.level-1)*12,target=null,best=-1;for(const e of enemies){if(e.dead)continue;let p=point(e),d=Math.hypot(p.x-t.x,p.y-t.y),prog=e.segment*1000+e.t*1000;if(d<=range&&prog>best){target=e;best=prog;}}if(target){let p=point(target);projectiles.push({x:t.x,y:t.y,target,damage:s.damage*(1+(t.level-1)*.55),speed:380,color:s.color,type:t.type,splash:s.splash,slow:s.slow,poison:s.poison,chain:s.chain});t.cool=s.rate/(1+(t.level-1)*.13);}}
+ for(const p of projectiles){if(p.target.dead){p.hit=true;continue;}let q=point(p.target),dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy),step=p.speed*dt;if(d<step+5){p.hit=true;damageEnemy(p.target,p.damage);if(p.slow)p.target.slow=Math.max(p.target.slow,1.8);if(p.poison)p.target.poison=Math.max(p.target.poison,p.poison);if(p.splash){for(const e of enemies)if(e!==p.target&&!e.dead){let z=point(e);if(Math.hypot(z.x-q.x,z.y-q.y)<p.splash)damageEnemy(e,p.damage*.55);}}if(p.chain){let others=enemies.filter(e=>e!==p.target&&!e.dead).sort((a,b)=>Math.hypot(point(a).x-q.x,point(a).y-q.y)-Math.hypot(point(b).x-q.x,point(b).y-q.y)).slice(0,p.chain);others.forEach(e=>damageEnemy(e,p.damage*.55));}}else{p.x+=dx/d*step;p.y+=dy/d*step;}}
+ projectiles=projectiles.filter(p=>!p.hit);fx.forEach(f=>f.life-=dt);fx=fx.filter(f=>f.life>0);enemies=enemies.filter(e=>!e.dead);
+ if(running&&spawnLeft===0&&enemies.length===0){running=false;gold+=35+wave*7;questState.waves++;saveQuests();renderQuests();if(wave%5===0){runGems+=5;gems+=5;localStorage.setItem("tc_gems",gems);$("bossInfo").textContent="Босс повержен! Награда: +5 ✦";}updateHUD();$("gems").textContent=gems;toast("Волна пройдена! Получено "+(35+wave*7)+" монет.");if(wave>=10&&wave%5===0){} }}
+function endGame(win){gameOver=true;running=false;$("endTitle").textContent=win?"ПОБЕДА!":"ГОРОД ПОТЕРЯН";$("endText").textContent=win?"Ты защитил город!":"Враги прорвались к городу. Попробуй другую расстановку башен."; $("endOverlay").style.display="flex";}
+function loop(now){let dt=Math.min((now-last)/1000,.05)||0;last=now;if($("gameScreen").style.display!=="none"){update(dt);draw();}requestAnimationFrame(loop);}
+canvas.addEventListener("pointerdown",ev=>{let r=canvas.getBoundingClientRect(),x=(ev.clientX-r.left)*W/r.width,y=(ev.clientY-r.top)*H/r.height;let found=towers.find(t=>Math.hypot(t.x-x,t.y-y)<22);if(found){selected=found;updateHUD();}else place(x,y);});
+$("playBtn").onclick=()=>beginGame();$("startWave").onclick=startWave;$("upgradeBtn").onclick=upgrade;$("sellBtn").onclick=sell;
+$("pauseBtn").onclick=()=>{paused=!paused;$("pauseBtn").textContent=paused?"▶ Продолжить":"Ⅱ Пауза";};
+$("speedBtn").onclick=()=>{speed=speed===1?2:1;$("speedBtn").textContent="Скорость ×"+speed;};
+$("menuBtn").onclick=()=>{$("gameScreen").style.display="none";$("menuScreen").style.display="block";paused=false;renderQuests();};
+$("againBtn").onclick=()=>{$("endOverlay").style.display="none";beginGame();};$("endMenuBtn").onclick=()=>{$("endOverlay").style.display="none";$("gameScreen").style.display="none";$("menuScreen").style.display="block";renderQuests();};
+loadQuests();renderQuests();renderMaps();$("gems").textContent=gems;last=performance.now();requestAnimationFrame(loop);
+})();
+</script></body></html>
